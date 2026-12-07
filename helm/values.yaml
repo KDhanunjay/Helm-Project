@@ -1,0 +1,8 @@
+
+backend:
+  image: myecommerceacr1257.azurecr.io/backend:126
+frontend:
+  image: myecommerceacr1257.azurecr.io/frontend:126
+mongo:
+  image: mongo:6
+
