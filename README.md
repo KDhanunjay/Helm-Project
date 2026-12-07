@@ -5,7 +5,7 @@
 [![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 [![Azure AKS](https://img.shields.io/badge/Azure-AKS-0078D4?logo=microsoftazure&logoColor=white)](https://azure.microsoft.com/products/kubernetes-service/)
 
-A simple three-tier ecommerce application deployed on Kubernetes using Helm. The project demonstrates containerization, Kubernetes services and deployments, NGINX Ingress routing, persistent application configuration, and Helm release management.
+A three-tier ecommerce sample deployed on Kubernetes with Helm. It includes a static shop UI, a Node.js/Express API, MongoDB, and NGINX Ingress routing. This guide covers local Docker Desktop Kubernetes and Azure Kubernetes Service (AKS) deployments.
 
 ## Architecture
 
@@ -15,7 +15,7 @@ Internet
    v
 NGINX Ingress
    |                         |
-   | /                       | /api
+   | /                       | /api/*
    v                         v
 Frontend (NGINX)       Backend (Node.js)
                              |
@@ -33,11 +33,11 @@ Frontend (NGINX)       Backend (Node.js)
 ## Features
 
 - Deploy frontend, backend and MongoDB from one Helm chart
-- Route `/` to the ecommerce UI
-- Route `/api` to the backend API
+- Use consistent navigation across **Shop**, **API status**, and **Products**
+- Route `/` to the frontend and `/api/*` to backend-rendered pages or API responses
 - Configure container images with `values.yaml`
 - Upgrade, inspect and roll back Helm releases
-- Run locally on Docker Desktop or remotely on Azure Kubernetes Service
+- Run locally on Docker Desktop Kubernetes or remotely on AKS
 
 ## Project Structure
 
@@ -64,135 +64,163 @@ Frontend (NGINX)       Backend (Node.js)
 
 ## Prerequisites
 
-Install and configure the following:
+For a local deployment, install and configure:
 
-- [Docker](https://docs.docker.com/get-docker/)
+- [Docker Desktop](https://docs.docker.com/desktop/) with Kubernetes enabled
 - [kubectl](https://kubernetes.io/docs/tasks/tools/)
 - [Helm](https://helm.sh/docs/intro/install/)
-- A Kubernetes cluster
-- Azure CLI, for Azure AKS deployment
-- Access to a container registry
 
-Verify the tools:
+For AKS deployment, also install [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) and use an Azure subscription with permission to create AKS and ACR resources.
 
-```bash
+Verify the local tools:
+
+```powershell
 docker --version
 kubectl version --client
 helm version
-az version
 ```
 
-## Run Locally with Kubernetes
+## Run Locally with Docker Desktop Kubernetes
 
-This project requires a Kubernetes cluster with an NGINX Ingress Controller.
+These steps build the images locally, deploy the chart to Docker Desktop Kubernetes, and forward the Ingress Controller to localhost. Run the commands from the repository root in PowerShell.
 
-### 1. Start a local cluster
+### 1. Start and select the local cluster
 
-For Docker Desktop Kubernetes:
+In Docker Desktop, enable Kubernetes and wait until the cluster is running. Then select its context:
 
-```bash
+```powershell
 kubectl config use-context docker-desktop
-```
-
-For a local cluster created with kind:
-
-```bash
-kind create cluster --name ecommerce
-kubectl config use-context kind-ecommerce
-```
-
-### 2. Install the NGINX Ingress Controller
-
-```bash
-kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/cloud/deploy.yaml
-kubectl get pods -n ingress-nginx
-```
-
-Wait until the Ingress Controller pod is running before continuing.
-
-### 3. Update the container images
-
-Edit `helm/values.yaml`:
-
-```yaml
-backend:
-  image: <registry>/backend:<tag>
-
-frontend:
-  image: <registry>/frontend:<tag>
-
-mongo:
-  image: mongo:6
-```
-
-### 4. Deploy the application
-
-```bash
-helm lint ./helm
-helm install ecommerce ./helm
-```
-
-Check the resources:
-
-```bash
-kubectl get deployments,pods,services
-kubectl get ingress
-```
-
-Open the application through the Ingress address:
-
-- Frontend: `http://<INGRESS_ADDRESS>/`
-- Backend API: `http://<INGRESS_ADDRESS>/api/products`
-
-## Deploy to Azure AKS
-
-Replace the example resource names with values unique to your Azure account.
-
-```bash
-# Create Azure resources
-az group create --name ecommerce-rg --location eastus
-az acr create --name <unique-acr-name> --resource-group ecommerce-rg --sku Basic
-az aks create \
-  --resource-group ecommerce-rg \
-  --name ecommerce-aks \
-  --node-count 2 \
-  --attach-acr <unique-acr-name> \
-  --generate-ssh-keys
-
-# Connect to the cluster
-az aks get-credentials --resource-group ecommerce-rg --name ecommerce-aks
 kubectl get nodes
 ```
 
-### Build and push the images
+### 2. Build the application images
 
-```bash
-docker build -t backend:<tag> ./backend
-docker build -t frontend:<tag> ./frontend
+The frontend and backend have separate Docker build contexts:
 
-az acr login --name <unique-acr-name>
-
-docker tag backend:<tag> <unique-acr-name>.azurecr.io/backend:<tag>
-docker tag frontend:<tag> <unique-acr-name>.azurecr.io/frontend:<tag>
-
-docker push <unique-acr-name>.azurecr.io/backend:<tag>
-docker push <unique-acr-name>.azurecr.io/frontend:<tag>
+```powershell
+docker build -t ecommerce-frontend:local ./frontend
+docker build -t ecommerce-backend:local ./backend
 ```
 
-Set the image values in `helm/values.yaml`, install the Ingress Controller, and deploy:
+Docker Desktop Kubernetes can use images built by the local Docker engine. The Helm command below overrides the registry image values with these local tags.
 
-```bash
+### 3. Install the NGINX Ingress Controller
+
+```powershell
 kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/cloud/deploy.yaml
-helm install ecommerce ./helm
+kubectl wait --namespace ingress-nginx --for=condition=ready pod --selector=app.kubernetes.io/component=controller --timeout=180s
 ```
 
-Get the public Ingress address:
+### 4. Validate and deploy the Helm release
 
-```bash
-kubectl get service -n ingress-nginx
+```powershell
+helm lint ./helm
+helm template ecommerce ./helm
+helm upgrade --install ecommerce ./helm `
+  --set backend.image=ecommerce-backend:local `
+  --set frontend.image=ecommerce-frontend:local `
+  --wait --timeout 5m
 ```
 
-Use the external IP printed under `EXTERNAL-IP`.
+`--wait` asks Helm to wait for the chart’s resources to become ready. Review the release and Kubernetes resources:
+
+```powershell
+kubectl get deployments,pods,services
+kubectl get ingress
+helm status ecommerce
+```
+
+### 5. Open the application locally
+
+Forward local port `8080` to the Ingress Controller. Leave this command running in a separate PowerShell window:
+
+```powershell
+kubectl port-forward -n ingress-nginx service/ingress-nginx-controller 8080:80
+```
+
+Open **http://localhost:8080**. Use the navigation tabs:
+
+| Tab | Path | Purpose |
+|---|---|---|
+| **Shop** | `/` | Add products and view the shop |
+| **API status** | `/api` | View backend and MongoDB health |
+| **Products** | `/api/products` | View the product catalogue |
+
+The backend returns HTML when `/api` or `/api/products` is opened in a browser and JSON to API clients. Request JSON explicitly with `http://localhost:8080/api?format=json` or `http://localhost:8080/api/products?format=json`.
+
+### 6. Verify product creation
+
+Add a product from the Shop page, then confirm it appears under Products. Alternatively, create a product from PowerShell:
+
+```powershell
+Invoke-RestMethod -Method Post `
+  -Uri http://localhost:8080/api/products `
+  -ContentType "application/json" `
+  -Body '{"name":"Laptop","price":75000}'
+```
+
+Read the product list as JSON:
+
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8080/api/products?format=json"
+```
+
+> **Data note:** MongoDB is deployed without persistent storage in this sample chart. Data may be lost if its Pod is replaced; do not use this database configuration for production data.
+
+## Deploy to Azure AKS
+
+Set the resource names for your Azure account before running these commands. The ACR name must be globally unique and contain only lowercase letters and numbers. These examples use `eastus`; change the location if needed. Run the steps in the same PowerShell session so the variables remain available.
+
+```powershell
+$resourceGroup = "ecommerce-rg"
+$location = "eastus"
+$acrName = "replacewithuniqueacrname"
+$aksName = "ecommerce-aks"
+$imageTag = "v1"
+
+az group create --name $resourceGroup --location $location
+az acr create --name $acrName --resource-group $resourceGroup --sku Basic
+az aks create --resource-group $resourceGroup --name $aksName --node-count 2 --attach-acr $acrName --generate-ssh-keys
+az aks get-credentials --resource-group $resourceGroup --name $aksName
+kubectl get nodes
+```
+
+### Build and publish application images
+
+Use a unique version tag for each build instead of `latest`. The following uses the `$acrName` and `$imageTag` variables defined in the previous step.
+
+```powershell
+az acr login --name $acrName
+
+$backendImage = "${acrName}.azurecr.io/backend:${imageTag}"
+$frontendImage = "${acrName}.azurecr.io/frontend:${imageTag}"
+docker build -t $backendImage ./backend
+docker build -t $frontendImage ./frontend
+docker push $backendImage
+docker push $frontendImage
+```
+
+### Install Ingress and deploy the release
+
+```powershell
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/cloud/deploy.yaml
+kubectl wait --namespace ingress-nginx --for=condition=ready pod --selector=app.kubernetes.io/component=controller --timeout=180s
+helm lint ./helm
+helm upgrade --install ecommerce ./helm `
+  --set "backend.image=$backendImage" `
+  --set "frontend.image=$frontendImage" `
+  --wait --timeout 10m
+```
+
+Wait for the cloud load balancer to assign an external IP:
+
+```powershell
+$ingressIp = kubectl get service ingress-nginx-controller -n ingress-nginx -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
+$baseUrl = "http://$ingressIp"
+Write-Output "Open $baseUrl in your browser"
+```
+
+If `$ingressIp` is empty, the cloud load balancer is still provisioning; check with `kubectl get service ingress-nginx-controller -n ingress-nginx --watch`. Open the printed address in a browser. The Shop, API status and Products tabs are available from the homepage.
 
 ## Helm Operations
 
@@ -216,21 +244,37 @@ helm status ecommerce
 helm history ecommerce
 ```
 
-Upgrade after changing the chart or values:
+Upgrade the chart while keeping the values already set on the release:
 
-```bash
-helm upgrade ecommerce ./helm
+```powershell
+helm upgrade ecommerce ./helm --reuse-values
 ```
 
-Roll back to a specific revision:
+After building and pushing the new image version to ACR, supply its tag during the upgrade. Run this in the same PowerShell session as the AKS steps, or set `$acrName` to your registry name first:
 
-```bash
+```powershell
+$imageTag = "v2"
+$backendImage = "${acrName}.azurecr.io/backend:${imageTag}"
+$frontendImage = "${acrName}.azurecr.io/frontend:${imageTag}"
+helm upgrade ecommerce ./helm `
+  --reuse-values `
+  --set "backend.image=$backendImage" `
+  --set "frontend.image=$frontendImage" `
+  --wait --timeout 10m
+```
+
+Inspect the revision history and roll back if required:
+
+```powershell
+helm history ecommerce
 helm rollback ecommerce 1
 ```
 
+Replace `1` with the revision number shown by `helm history ecommerce`.
+
 Uninstall the application:
 
-```bash
+```powershell
 helm uninstall ecommerce
 ```
 
@@ -238,16 +282,18 @@ helm uninstall ecommerce
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api` | Checks the backend and API |
-| `GET` | `/api/products` | Lists all products |
+| `GET` | `/api` | Browser: backend and database status page; add `?format=json` for JSON |
+| `GET` | `/api/products` | Browser: product page; add `?format=json` for JSON |
 | `POST` | `/api/products` | Creates a product |
 
 Example request:
 
-```bash
-curl -X POST http://<INGRESS_ADDRESS>/api/products \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Laptop","price":75000}'
+```powershell
+$baseUrl = "http://localhost:8080"
+Invoke-RestMethod -Method Post `
+  -Uri "$baseUrl/api/products" `
+  -ContentType "application/json" `
+  -Body '{"name":"Laptop","price":75000}'
 ```
 
 Example response:
@@ -266,27 +312,30 @@ The default chart values are in [`helm/values.yaml`](./helm/values.yaml).
 
 | Value | Default | Description |
 |---|---|---|
-| `backend.image` | Azure ACR backend image | Backend container image |
-| `frontend.image` | Azure ACR frontend image | Frontend container image |
+| `backend.image` | `dhanunjay2026/backend:v1` | Backend container image |
+| `frontend.image` | `dhanunjay2026/frontend:v2` | Frontend container image |
 | `mongo.image` | `mongo:6` | MongoDB container image |
 
-Pass values at installation time:
+Pass values at installation or upgrade time. For a local cluster, the image overrides are shown in the local deployment steps. For AKS, the deployment commands use the registry-qualified image tags created above:
 
-```bash
-helm upgrade --install ecommerce ./helm \
-  --set backend.image=<registry>/backend:<tag> \
-  --set frontend.image=<registry>/frontend:<tag>
+```powershell
+helm upgrade --install ecommerce ./helm `
+  --set backend.image=dhanunjay2026/backend:v1 `
+  --set frontend.image=dhanunjay2026/frontend:v2
 ```
+
+Replace these example image names with the tags available in your registry.
 
 ## Troubleshooting
 
 Check workloads and events:
 
-```bash
-kubectl get pods
+```powershell
+kubectl get deployments,pods
 kubectl get events --sort-by=.lastTimestamp
-kubectl describe pod <pod-name>
-kubectl logs <pod-name>
+kubectl describe deployment backend
+kubectl logs deployment/backend
+kubectl logs deployment/mongo
 ```
 
 Check Ingress resources and controller logs:

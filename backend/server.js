@@ -54,14 +54,15 @@ const icons = {
 };
 
 const CSS = `
-:root{--bg:#eef2f1;--card:#fff;--ink:#16222a;--muted:#5f707a;--line:#dbe3e1;--accent:#0f6b5c;--soft:#dcefeb;--bad:#b3261e}
-@media(prefers-color-scheme:dark){:root{--bg:#101a1d;--card:#172429;--ink:#e6eeee;--muted:#94a7ae;--line:#273a40;--accent:#4fc3ad;--soft:#1d3b37;--bad:#ff8a80}}
+:root{--bg:#eef2f1;--card:#fff;--ink:#16222a;--muted:#5f707a;--line:#dbe3e1;--accent:#0f6b5c;--accent-ink:#fff;--soft:#dcefeb;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#101a1d;--card:#172429;--ink:#e6eeee;--muted:#94a7ae;--line:#273a40;--accent:#4fc3ad;--accent-ink:#08201b;--soft:#1d3b37;--bad:#ff8a80}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
-.page{max-width:900px;margin:0 auto;padding:36px 20px 60px}
-nav{display:flex;gap:18px;margin-bottom:28px;font-weight:500}
-nav a{color:var(--muted);text-decoration:none;padding-bottom:4px}
-nav a.on{color:var(--accent);border-bottom:2px solid var(--accent)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+.page{max-width:980px;margin:0 auto;padding:40px 20px 64px}
+.nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.nav a{padding:9px 14px;border-radius:8px;color:var(--muted);font-size:.92rem;font-weight:600;text-decoration:none;transition:background .15s,color .15s}
+.nav a:hover,.nav a:focus-visible{color:var(--accent);background:var(--soft);outline:none}
+.nav a.active{color:var(--accent-ink);background:var(--accent)}
 h1{margin:0 0 4px;font-size:1.8rem;letter-spacing:-.02em}
 h2{font-size:1.05rem;margin:30px 0 10px}
 p.sub{margin:0 0 24px;color:var(--muted)}
@@ -89,13 +90,16 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 
 function page(active, title, body) {
   const link = (href, key, text) =>
-    `<a href="${href}" class="${active === key ? 'on' : ''}">${text}</a>`;
+    `<a href="${href}" class="${active === key ? 'active' : ''}"${active === key ? ' aria-current="page"' : ''}>${text}</a>`;
   return `<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)}</title><style>${CSS}</style></head>
+<title>${esc(title)}</title><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>${CSS}</style></head>
 <body><div class="page">
-<nav>${link('/', 'shop', 'Shop')}${link('/api', 'status', 'API status')}${link('/api/products', 'products', 'Products')}</nav>
+<nav class="nav" aria-label="Main navigation">${link('/', 'shop', 'Shop')}${link('/api', 'status', 'API status')}${link('/api/products', 'products', 'Products')}</nav>
 ${body}
 </div></body></html>`;
 }
