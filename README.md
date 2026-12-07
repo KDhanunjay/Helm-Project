@@ -1,306 +1,455 @@
-🚀 HELM PROJECT – KUBERNETES PACKAGE MANAGEMENT
+# Helm Ecommerce Project
 
-<p align="center">
-<img src="https://img.shields.io/badge/Kubernetes-Helm-blue?logo=kubernetes&logoColor=white" />
-<img src="https://img.shields.io/badge/DevOps-Project-orange" />
-<img src="https://img.shields.io/badge/GitOps-ArgoCD-green?logo=argo" />
-</p>
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white)](https://kubernetes.io/)
+[![Helm](https://img.shields.io/badge/Helm-0F1689?logo=helm&logoColor=white)](https://helm.sh/)
+[![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
+[![Azure AKS](https://img.shields.io/badge/Azure-AKS-0078D4?logo=microsoftazure&logoColor=white)](https://azure.microsoft.com/products/kubernetes-service/)
 
-🔥 1. INTRODUCTION
+A simple three-tier ecommerce application deployed on Kubernetes using Helm. The project demonstrates containerization, Kubernetes services and deployments, NGINX Ingress routing, persistent application configuration, and Helm release management.
 
-Helm is a Package Manager for Kubernetes.
+## Architecture
 
-Just like we use package managers in Linux, we use Helm to install and manage applications in Kubernetes.
+```text
+Internet
+   |
+   v
+NGINX Ingress
+   |                         |
+   | /                       | /api
+   v                         v
+Frontend (NGINX)       Backend (Node.js)
+                             |
+                             v
+                      MongoDB (ecommerce)
+```
 
-Platform	Package Manager
-Ubuntu	APT
-CentOS / RHEL	YUM / DNF
-Kubernetes	HELM
-🎯 Main Purposes of Helm
+| Component | Technology | Kubernetes Service | Port |
+|---|---|---|---|
+| Frontend | NGINX and HTML/JavaScript | `frontend` | 80 |
+| Backend | Node.js, Express and Mongoose | `backend` | 5000 |
+| Database | MongoDB | `mongo` | 27017 |
+| Traffic routing | NGINX Ingress Controller | `ecommerce-ingress` | 80/443 |
 
-1. Install Third-Party Applications
+## Features
 
-Jenkins
-SonarQube
-Prometheus
-Grafana
-Argo CD
-Nginx
+- Deploy frontend, backend and MongoDB from one Helm chart
+- Route `/` to the ecommerce UI
+- Route `/api` to the backend API
+- Configure container images with `values.yaml`
+- Upgrade, inspect and roll back Helm releases
+- Run locally on Docker Desktop or remotely on Azure Kubernetes Service
 
-2. Package Our Own Applications
+## Project Structure
 
-Helm allows us to package Kubernetes manifests into reusable Helm Charts.
+```text
+.
+├── backend/
+│   ├── Dockerfile
+│   ├── package.json
+│   └── server.js
+├── frontend/
+│   ├── Dockerfile
+│   └── index.html
+├── helm/
+│   ├── Chart.yaml
+│   ├── values.yaml
+│   └── templates/
+│       ├── backend.yaml
+│       ├── frontend.yaml
+│       ├── ingress.yaml
+│       └── mongo.yaml
+├── commands.txt
+└── README.md
+```
 
-📦 2. WHY DO WE NEED HELM?
+## Prerequisites
 
-To run applications in Kubernetes, we use different Kubernetes resources.
+Install and configure the following:
 
-Resource	Purpose
-Pod	Runs application containers
-ReplicaSet	Maintains the required number of Pods
-Deployment	Manages application deployments
-StatefulSet	Manages stateful applications
-DaemonSet	Runs Pods on selected nodes
-Service	Exposes applications
-HPA	Automatically scales Pods
-Ingress	Manages HTTP/HTTPS traffic
-RBAC	Manages access permissions
-ConfigMap	Stores configuration
-Secret	Stores sensitive information
-PV / PVC	Manages persistent storage
-💡 Without Helm: We maintain multiple Kubernetes YAML files manually.
+- [Docker](https://docs.docker.com/get-docker/)
+- [kubectl](https://kubernetes.io/docs/tasks/tools/)
+- [Helm](https://helm.sh/docs/intro/install/)
+- A Kubernetes cluster
+- Azure CLI, for Azure AKS deployment
+- Access to a container registry
 
-💡 With Helm: We package Kubernetes manifests into reusable Charts.
+Verify the tools:
 
-⚙️ 3. HELM ARCHITECTURE AND TERMINOLOGY
-Term	Description
-Helm	Kubernetes Package Manager
-Chart	Collection of files to deploy an application
-Release	Installed instance of a Helm Chart
-Repository	Location where Helm Charts are stored
-values.yaml	Contains configurable values
-Templates	Contains Kubernetes YAML templates
-Revision	Version of an installed release
-🛠️ 4. HELM INSTALLATION AND BASIC COMMANDS
-4.1 Check Helm Version
-bash
+```bash
+docker --version
+kubectl version --client
 helm version
+az version
+```
 
+## Run Locally with Kubernetes
 
-Description: Displays the installed Helm version.
+This project requires a Kubernetes cluster with an NGINX Ingress Controller.
 
-4.2 Create a Helm Chart
-bash
-helm create myhelm
+### 1. Start a local cluster
 
+For Docker Desktop Kubernetes:
 
-Description: Creates a new Helm Chart named myhelm.
+```bash
+kubectl config use-context docker-desktop
+```
 
-4.3 Helm Chart Directory Structure
-text
-myhelm/
-│
-├── Chart.yaml
-├── values.yaml
-├── charts/
-├── templates/
-│   ├── deployment.yaml
-│   ├── service.yaml
-│   ├── ingress.yaml
-│   ├── hpa.yaml
-│   └── _helpers.tpl
-│
-└── .helmignore
+For a local cluster created with kind:
 
-Important Files
-File	Purpose
-Chart.yaml	Chart metadata and version
-values.yaml	Default configuration values
-templates/	Kubernetes manifest templates
-charts/	Chart dependencies
-.helmignore	Files excluded during packaging
-_helpers.tpl	Reusable template definitions
-🚀 5. HELM INSTALLATION COMMANDS
-Install a Helm Chart
-bash
-helm install myrelease .
+```bash
+kind create cluster --name ecommerce
+kubectl config use-context kind-ecommerce
+```
 
+### 2. Install the NGINX Ingress Controller
 
-Description: Installs the Helm Chart from the current directory.
+```bash
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/cloud/deploy.yaml
+kubectl get pods -n ingress-nginx
+```
 
-List Helm Releases
-bash
-helm ls
+Wait until the Ingress Controller pod is running before continuing.
 
+### 3. Update the container images
 
-Description: Lists installed releases in the current namespace.
+Edit `helm/values.yaml`:
 
-bash
-helm ls -A
+```yaml
+backend:
+  image: <registry>/backend:<tag>
 
+frontend:
+  image: <registry>/frontend:<tag>
 
-Description: Lists releases across all namespaces.
+mongo:
+  image: mongo:6
+```
 
-Check Release Status
-bash
-helm status myrelease
+### 4. Deploy the application
 
-Uninstall a Release
-bash
-helm uninstall myrelease
+```bash
+helm lint ./helm
+helm install ecommerce ./helm
+```
 
-🔄 6. HELM UPGRADE AND ROLLBACK
-Upgrade an Existing Release
-bash
-helm upgrade myrelease .
+Check the resources:
 
-Check Release History
-bash
-helm history myrelease
+```bash
+kubectl get deployments,pods,services
+kubectl get ingress
+```
 
-Rollback to Previous Revision
-bash
-helm rollback myrelease 1
+Open the application through the Ingress address:
 
+- Frontend: `http://<INGRESS_ADDRESS>/`
+- Backend API: `http://<INGRESS_ADDRESS>/api/products`
 
-REAL-TIME SCENARIO:
+## Deploy to Azure AKS
 
-Revision	Application Version
-Revision 1	Version 1
-Revision 2	Version 2
-Revision 3	Version 3
+Replace the example resource names with values unique to your Azure account.
 
-If Version 3 has deployment issues, execute:
+```bash
+# Create Azure resources
+az group create --name ecommerce-rg --location eastus
+az acr create --name <unique-acr-name> --resource-group ecommerce-rg --sku Basic
+az aks create \
+  --resource-group ecommerce-rg \
+  --name ecommerce-aks \
+  --node-count 2 \
+  --attach-acr <unique-acr-name> \
+  --generate-ssh-keys
 
-bash
-helm rollback myrelease 2
+# Connect to the cluster
+az aks get-credentials --resource-group ecommerce-rg --name ecommerce-aks
+kubectl get nodes
+```
 
-✅ Result: Helm restores the configuration from revision 2 and creates a new revision.
-📁 7. HELM CHART PACKAGING
-Package a Helm Chart
-bash
-helm package flm/
+### Build and push the images
 
+```bash
+docker build -t backend:<tag> ./backend
+docker build -t frontend:<tag> ./frontend
 
-Description: Creates a versioned .tgz archive.
+az acr login --name <unique-acr-name>
 
-Example:
+docker tag backend:<tag> <unique-acr-name>.azurecr.io/backend:<tag>
+docker tag frontend:<tag> <unique-acr-name>.azurecr.io/frontend:<tag>
 
-text
-flm-0.1.0.tgz
+docker push <unique-acr-name>.azurecr.io/backend:<tag>
+docker push <unique-acr-name>.azurecr.io/frontend:<tag>
+```
 
-Generate Repository Index
-bash
-helm repo index .
+Set the image values in `helm/values.yaml`, install the Ingress Controller, and deploy:
 
+```bash
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/cloud/deploy.yaml
+helm install ecommerce ./helm
+```
 
-Description: Generates an index.yaml file containing repository metadata.
+Get the public Ingress address:
 
-🌐 8. HELM REPOSITORY MANAGEMENT
-Add a Repository
-bash
-helm repo add myrepo https://devops0014.github.io/helm-demo12/
+```bash
+kubectl get service -n ingress-nginx
+```
 
-List Repositories
-bash
-helm repo list
+Use the external IP printed under `EXTERNAL-IP`.
 
-Update Repositories
-bash
-helm repo update
+## Helm Operations
 
-Search Charts
-bash
-helm search repo myrepo
+Render the Kubernetes manifests without installing the chart:
 
-Install a Chart from Repository
-bash
-helm install v1 myrepo/mustafa
+```bash
+helm template ecommerce ./helm
+```
 
+Validate the chart:
 
-Command breakdown:
+```bash
+helm lint ./helm
+```
 
-v1 → Release name
-myrepo → Repository name
-mustafa → Chart name
-🏗️ 9. HELM WITH MULTIPLE ENVIRONMENTS
+List and inspect releases:
 
-In real-time projects, we use the same Helm Chart for DEV, QA and PROD environments.
+```bash
+helm list
+helm status ecommerce
+helm history ecommerce
+```
 
-Project Structure
-text
-myapp/
-│
-├── Chart.yaml
-├── values.yaml
-├── values-dev.yaml
-├── values-qa.yaml
-├── values-prod.yaml
-│
-└── templates/
-    ├── deployment.yaml
-    ├── service.yaml
-    └── ingress.yaml
+Upgrade after changing the chart or values:
 
-Deploy to DEV
-bash
-helm install myapp . -f values-dev.yaml -n dev --create-namespace
+```bash
+helm upgrade ecommerce ./helm
+```
 
-Deploy to QA
-bash
-helm install myapp . -f values-qa.yaml -n qa --create-namespace
+Roll back to a specific revision:
 
-Deploy to PROD
-bash
-helm install myapp . -f values-prod.yaml -n prod --create-namespace
+```bash
+helm rollback ecommerce 1
+```
 
-🎯 Key Advantage: One Helm Chart can be reused across multiple environments by changing configuration values.
-🔗 10. HELM + ARGO CD IN PRODUCTION
-Production Deployment Workflow
-Developer pushes code to GitHub.
-Jenkins builds the Docker image.
-Docker image is pushed to Amazon ECR.
-Image tag is updated in the GitOps repository.
-Argo CD detects Git changes.
-Argo CD renders Helm templates.
-Argo CD synchronizes Kubernetes resources.
-Kubernetes runs the application.
-Tool	Responsibility
-Jenkins	CI Pipeline
-Docker	Containerization
-Amazon ECR	Container Image Registry
-Helm	Application Packaging
-GitHub	Source Code and Configuration
-Argo CD	GitOps Continuous Delivery
-Kubernetes	Runs Applications
-📚 11. IMPORTANT HELM COMMANDS – QUICK REFERENCE
-Command	Description
-helm version	Check Helm version
-helm create myhelm	Create a chart
-helm lint .	Validate a chart
-helm install myrelease .	Install a chart
-helm ls -A	List all releases
-helm upgrade myrelease .	Upgrade release
-helm history myrelease	View history
-helm rollback myrelease 1	Rollback
-helm uninstall myrelease	Uninstall release
-helm package flm/	Package chart
-helm repo add	Add repository
-helm repo update	Update repositories
-helm search repo myrepo	Search charts
-helm template myrelease .	Render templates
-🎯 12. HELM INTERVIEW QUESTIONS
-What is Helm and why do we use it?
-What is a Helm Chart?
-What is a Helm Release?
-Difference between Chart.yaml and values.yaml?
-What happens internally during helm install?
-How do you upgrade a Helm release?
-How do you roll back a failed deployment?
-How do you manage DEV, QA and PROD values?
-Difference between Helm and Kustomize?
-How does Argo CD work with Helm?
-How do you troubleshoot failed Helm deployments?
-⭐ 13. CONCLUSION
+Uninstall the application:
 
-Helm simplifies Kubernetes application management by packaging Kubernetes manifests into reusable Charts.
+```bash
+helm uninstall ecommerce
+```
 
-Key Benefits
-Reusable Kubernetes configurations.
-Easy application installation.
-Simplified upgrades and rollbacks.
-Environment-specific configurations.
-Version management.
-Integration with CI/CD pipelines.
-Integration with Argo CD.
-TECHNOLOGIES
+## API Endpoints
 
-Kubernetes | Helm | Docker | Git | Jenkins | Argo CD
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api` | Checks the backend and API |
+| `GET` | `/api/products` | Lists all products |
+| `POST` | `/api/products` | Creates a product |
 
-<p align="center">
-<b>🚀 HELM – PACKAGE, DEPLOY AND MANAGE KUBERNETES APPLICATIONS</b>
-</p>
+Example request:
 
-<p align="center">
-<i>Project Documentation by Dhanunjay</i>
-</p>
+```bash
+curl -X POST http://<INGRESS_ADDRESS>/api/products \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Laptop","price":75000}'
+```
+
+Example response:
+
+```json
+{
+  "_id": "64f...",
+  "name": "Laptop",
+  "price": 75000
+}
+```
+
+## Configuration
+
+The default chart values are in [`helm/values.yaml`](./helm/values.yaml).
+
+| Value | Default | Description |
+|---|---|---|
+| `backend.image` | Azure ACR backend image | Backend container image |
+| `frontend.image` | Azure ACR frontend image | Frontend container image |
+| `mongo.image` | `mongo:6` | MongoDB container image |
+
+Pass values at installation time:
+
+```bash
+helm upgrade --install ecommerce ./helm \
+  --set backend.image=<registry>/backend:<tag> \
+  --set frontend.image=<registry>/frontend:<tag>
+```
+
+## Troubleshooting
+
+Check workloads and events:
+
+```bash
+kubectl get pods
+kubectl get events --sort-by=.lastTimestamp
+kubectl describe pod <pod-name>
+kubectl logs <pod-name>
+```
+
+Check Ingress resources and controller logs:
+
+```bash
+kubectl get ingress
+kubectl get pods -n ingress-nginx
+kubectl logs -n ingress-nginx deployment/ingress-nginx-controller
+```
+
+Check whether services resolve inside the cluster:
+
+```bash
+kubectl get service backend frontend mongo
+kubectl exec -it deployment/backend -- sh
+```
+
+Common issues:
+
+- **Pods remain in `ImagePullBackOff`:** verify the registry name, image tag and cluster registry permissions.
+- **Ingress has no external IP:** wait for the cloud load balancer or confirm the Ingress Controller is running.
+- **Backend cannot connect to MongoDB:** verify the `mongo` service and wait for MongoDB to start.
+- **Frontend opens but API calls fail:** confirm `/api` is routed to the backend service on port `5000`.
+
+## Helm Interview Questions and Answers
+
+### 1. What is Helm?
+
+Helm is the Kubernetes package manager. It packages related Kubernetes resources into a reusable chart that can be installed, upgraded, rolled back or removed as a Helm release.
+
+### 2. What is the difference between a Helm chart and a release?
+
+A chart is the reusable package that contains templates and default configuration. A release is an installed instance of that chart in a Kubernetes cluster. The same chart can create multiple releases with different names and values.
+
+### 3. What are `Chart.yaml` and `values.yaml` used for?
+
+`Chart.yaml` defines chart metadata such as the name, API version and chart version. `values.yaml` contains default configuration values used by the templates.
+
+### 4. What is a Helm template?
+
+A template is a Kubernetes manifest containing Helm expressions. Helm combines the chart templates with values and renders a complete Kubernetes manifest during installation or upgrade.
+
+### 5. What happens during `helm install`?
+
+Helm merges the chart values, renders the templates, validates and submits the generated resources to Kubernetes, stores release metadata, and creates the initial release revision.
+
+### 6. How do you upgrade a Helm release?
+
+```bash
+helm upgrade ecommerce ./helm
+```
+
+Use `--install` to upgrade an existing release or install it if it does not exist:
+
+```bash
+helm upgrade --install ecommerce ./helm
+```
+
+### 7. How does Helm rollback work?
+
+Helm stores Kubernetes manifest and value information for each successful release revision. To restore a previous revision:
+
+```bash
+helm rollback ecommerce 1
+```
+
+Rollback creates a new revision containing the previous configuration.
+
+### 8. How do you use different values for each environment?
+
+Create environment-specific value files, such as `values-dev.yaml`, `values-prod.yaml`, and pass the appropriate file:
+
+```bash
+helm upgrade --install ecommerce ./helm -f values-prod.yaml
+```
+
+Values supplied through `-f` or `--set` override values in `values.yaml`.
+
+### 9. What is the difference between `helm upgrade` and `helm rollback`?
+
+`helm upgrade` applies a new chart or value version and creates a new revision. `helm rollback` restores the configuration of an earlier revision and creates another revision.
+
+### 10. What is a Helm repository?
+
+A Helm repository is a server or storage location that hosts packaged charts and an `index.yaml` file. Common examples include GitHub Pages, chart museum servers and cloud object storage.
+
+### 11. What is the difference between a Helm chart version and an application image version?
+
+The chart version represents changes to the chart package or templates. The application image version represents a build of the application running in a container. They are independent and should be managed separately.
+
+### 12. How do you troubleshoot a failed Helm deployment?
+
+```bash
+helm status ecommerce
+helm history ecommerce
+kubectl get pods
+kubectl get events --sort-by=.lastTimestamp
+kubectl describe pod <pod-name>
+kubectl logs <pod-name>
+```
+
+Also verify image pull permissions, namespace configuration, resource requirements, values and Ingress settings.
+
+### 13. What is a Helm hook?
+
+A Helm hook is a resource with a special annotation that tells Helm to run it at a specific release lifecycle event, such as before installation or after upgrading. Database migrations and backup jobs are common use cases.
+
+### 14. How does this project expose frontend and backend traffic?
+
+The NGINX Ingress routes `/` to the frontend Service on port `80` and `/api` to the backend Service on port `5000`. The Services connect to their corresponding application Pods.
+
+### 15. How is MongoDB connected in this project?
+
+The backend reads the `MONGO_URI` environment variable. It is set to `mongodb://mongo:27017/ecommerce`, where `mongo` is the Kubernetes Service name and `27017` is its MongoDB port.
+
+### 16. How can secrets be managed securely in Helm?
+
+Do not place plaintext passwords or tokens in Git. Use Kubernetes Secrets, an external secret manager, or a Secrets operator. Configure Helm values with secret references or integrate the chart with tools such as External Secrets Operator or Azure Key Vault.
+
+### 17. Why is a PVC important for MongoDB?
+
+MongoDB should use a PersistentVolumeClaim when it needs durable data. The current sample chart uses a MongoDB Deployment without a persistent volume, so restarting or replacing the Pod can lose data. A production setup should use a StatefulSet and persistent storage.
+
+### 18. How would you improve this chart for production?
+
+- Use a fixed image-tag strategy or digest
+- Add resource requests and limits
+- Configure liveness and readiness probes
+- Separate environment values
+- Add a MongoDB StatefulSet and PVC
+- Use Secrets for sensitive configuration
+- Configure Pod disruption budgets and replicas
+- Add Helm tests and chart schema validation
+- Use namespaces and RBAC
+
+### 19. What is a Helm release revision?
+
+A revision is a snapshot of a release after an install, upgrade or rollback. It allows Helm to track changes and roll back to a known previous state.
+
+### 20. What are common Helm commands?
+
+| Command | Purpose |
+|---|---|
+| `helm create` | Create a chart |
+| `helm lint` | Check chart syntax and structure |
+| `helm template` | Render templates locally |
+| `helm install` | Install a chart |
+| `helm upgrade` | Upgrade a release |
+| `helm rollback` | Restore a previous revision |
+| `helm history` | List release revisions |
+| `helm status` | Display release status |
+| `helm uninstall` | Remove a release |
+
+## Cleanup
+
+Remove the Helm release:
+
+```bash
+helm uninstall ecommerce
+```
+
+For an AKS deployment, optionally delete the resource group:
+
+```bash
+az group delete --name ecommerce-rg --yes --no-wait
+```
