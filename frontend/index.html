@@ -1,48 +1,328 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>eCommerce App</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product catalogue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #eef2f1;
+    --surface: #ffffff;
+    --ink: #16222a;
+    --muted: #5f707a;
+    --line: #dbe3e1;
+    --accent: #0f6b5c;
+    --accent-ink: #ffffff;
+    --accent-soft: #dcefeb;
+    --danger: #b3261e;
+    --radius: 14px;
+    --font: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101a1d;
+      --surface: #172429;
+      --ink: #e6eeee;
+      --muted: #94a7ae;
+      --line: #273a40;
+      --accent: #4fc3ad;
+      --accent-ink: #08201b;
+      --accent-soft: #1d3b37;
+      --danger: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 980px; margin: 0 auto; padding: 40px 20px 64px; }
+  header h1 { margin: 0; font-size: 1.9rem; font-weight: 700; letter-spacing: -0.02em; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 24px;
+    margin-top: 28px;
+    align-items: start;
+  }
+  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px;
+  }
+  .panel h2 { margin: 0 0 16px; font-size: 1.05rem; font-weight: 600; }
+  .add-panel { position: sticky; top: 20px; }
+  @media (max-width: 760px) { .add-panel { position: static; } }
+
+  label { display: block; font-size: .85rem; font-weight: 500; margin-bottom: 6px; }
+  .field { margin-bottom: 16px; }
+  .field input {
+    width: 100%;
+    font: inherit;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 11px 12px;
+  }
+  .field input::placeholder { color: var(--muted); opacity: .8; }
+  .field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .field.invalid input { border-color: var(--danger); }
+  .error { display: none; color: var(--danger); font-size: .8rem; margin-top: 5px; }
+  .field.invalid .error { display: block; }
+
+  .price-wrap { position: relative; }
+  .price-wrap span {
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); pointer-events: none;
+  }
+  .price-wrap input { padding-left: 28px; }
+
+  button.primary {
+    width: 100%;
+    font: inherit; font-weight: 600;
+    color: var(--accent-ink);
+    background: var(--accent);
+    border: 0;
+    border-radius: 10px;
+    padding: 12px 16px;
+    cursor: pointer;
+    transition: filter .15s, transform .05s;
+  }
+  button.primary:hover { filter: brightness(1.08); }
+  button.primary:active { transform: translateY(1px); }
+  button.primary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  button.primary:disabled { opacity: .6; cursor: progress; }
+
+  .list-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .list-head h2 { margin: 0; }
+  .count { color: var(--muted); font-size: .9rem; }
+
+  ul#list { list-style: none; margin: 0; padding: 0; }
+  .item {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+  }
+  .item:first-child { border-top: 0; }
+  .mark {
+    flex: none;
+    width: 42px; height: 42px;
+    border-radius: 10px;
+    display: grid; place-items: center;
+    font-weight: 700;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .name { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+  .price { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+
+  .state { text-align: center; padding: 36px 12px; color: var(--muted); }
+  .state strong { display: block; color: var(--ink); margin-bottom: 4px; }
+  .state button {
+    margin-top: 12px; font: inherit; color: var(--accent); background: none;
+    border: 1px solid var(--accent); border-radius: 8px; padding: 6px 14px; cursor: pointer;
+  }
+
+  .skeleton { height: 42px; border-radius: 10px; margin: 14px 0; background: var(--line); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 24px;
+    transform: translate(-50%, 20px);
+    background: var(--ink); color: var(--bg);
+    padding: 10px 18px; border-radius: 10px;
+    font-size: .9rem;
+    opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.bad { background: var(--danger); color: #fff; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
 </head>
 <body>
-  <h1>Add Product</h1>
+<div class="page">
+  <header>
+    <h1>Product catalogue</h1>
+    <p>Add products and see what's in your store.</p>
+  </header>
 
-  <input id="name" placeholder="Product Name" />
-  <input id="price" placeholder="Price" type="number" />
-  <button onclick="addProduct()">Add</button>
+  <div class="layout">
+    <section class="panel add-panel">
+      <h2>Add product</h2>
+      <form id="form" novalidate>
+        <div class="field" id="nameField">
+          <label for="name">Product name</label>
+          <input id="name" placeholder="e.g. Wireless earbuds" autocomplete="off" maxlength="120">
+          <div class="error">Enter a product name.</div>
+        </div>
+        <div class="field" id="priceField">
+          <label for="price">Price</label>
+          <div class="price-wrap">
+            <span>₹</span>
+            <input id="price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00">
+          </div>
+          <div class="error">Enter a price of 0 or more.</div>
+        </div>
+        <button class="primary" id="addBtn" type="submit">Add product</button>
+      </form>
+    </section>
 
-  <h2>Products</h2>
-  <ul id="list"></ul>
+    <section class="panel">
+      <div class="list-head">
+        <h2>Products</h2>
+        <span class="count" id="count"></span>
+      </div>
+      <div id="content"></div>
+    </section>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
-async function addProduct(){
-  const name = document.getElementById('name').value;
-  const price = document.getElementById('price').value;
+const API = '/api/products';
+const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 
-  await fetch('/api/products', {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({name, price})
-  });
+const $ = id => document.getElementById(id);
+const nameEl = $('name'), priceEl = $('price'), addBtn = $('addBtn');
+const content = $('content'), countEl = $('count'), toastEl = $('toast');
 
-  loadProducts();
+let toastTimer;
+function toast(msg, bad = false) {
+  toastEl.textContent = msg;
+  toastEl.classList.toggle('bad', bad);
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
 }
 
-async function loadProducts(){
-  const res = await fetch('/api/products');
-  const data = await res.json();
+function showState(title, text, retry) {
+  content.innerHTML = '';
+  const box = document.createElement('div');
+  box.className = 'state';
+  const strong = document.createElement('strong');
+  strong.textContent = title;
+  box.append(strong, text);
+  if (retry) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'Try again';
+    b.onclick = loadProducts;
+    box.append(document.createElement('br'), b);
+  }
+  content.append(box);
+}
 
-  const list = document.getElementById('list');
-  list.innerHTML = '';
+function showSkeleton() {
+  content.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const s = document.createElement('div');
+    s.className = 'skeleton';
+    content.append(s);
+  }
+}
 
-  data.forEach(p=>{
+function renderProducts(data) {
+  countEl.textContent = data.length ? `${data.length} item${data.length === 1 ? '' : 's'}` : '';
+  if (!data.length) {
+    showState('No products yet', 'Add your first product using the form.');
+    return;
+  }
+  const ul = document.createElement('ul');
+  ul.id = 'list';
+  data.forEach(p => {
     const li = document.createElement('li');
-    li.innerText = p.name + " - ₹" + p.price;
-    list.appendChild(li);
+    li.className = 'item';
+
+    const mark = document.createElement('div');
+    mark.className = 'mark';
+    mark.textContent = (p.name || '?').trim().charAt(0).toUpperCase();
+
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = p.name;          // textContent keeps user input safe from XSS
+
+    const price = document.createElement('div');
+    price.className = 'price';
+    const n = Number(p.price);
+    price.textContent = Number.isFinite(n) ? money.format(n) : '₹' + p.price;
+
+    li.append(mark, name, price);
+    ul.append(li);
   });
+  content.innerHTML = '';
+  content.append(ul);
 }
+
+async function loadProducts() {
+  showSkeleton();
+  try {
+    const res = await fetch(API);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    renderProducts(await res.json());
+  } catch (err) {
+    countEl.textContent = '';
+    showState("Couldn't load products", 'Check your connection or the API, then try again.', true);
+  }
+}
+
+function validate() {
+  const nameOk = nameEl.value.trim().length > 0;
+  const p = parseFloat(priceEl.value);
+  const priceOk = priceEl.value !== '' && Number.isFinite(p) && p >= 0;
+  $('nameField').classList.toggle('invalid', !nameOk);
+  $('priceField').classList.toggle('invalid', !priceOk);
+  return nameOk && priceOk ? { name: nameEl.value.trim(), price: p } : null;
+}
+
+async function addProduct(e) {
+  e.preventDefault();
+  const payload = validate();
+  if (!payload) return;
+
+  addBtn.disabled = true;
+  addBtn.textContent = 'Adding…';
+  try {
+    const res = await fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    nameEl.value = '';
+    priceEl.value = '';
+    nameEl.focus();
+    toast('Product added');
+    await loadProducts();
+  } catch (err) {
+    toast("Couldn't add the product. Try again.", true);
+  } finally {
+    addBtn.disabled = false;
+    addBtn.textContent = 'Add product';
+  }
+}
+
+$('form').addEventListener('submit', addProduct);
+[nameEl, priceEl].forEach(el => el.addEventListener('input', () => el.closest('.field').classList.remove('invalid')));
 
 loadProducts();
 </script>
-
 </body>
 </html>
